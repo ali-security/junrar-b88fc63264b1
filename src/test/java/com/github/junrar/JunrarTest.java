@@ -124,6 +124,24 @@ public class JunrarTest {
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("the destination must exist and point to a directory: " + rarFileOnTemp.getAbsolutePath());
         }
+
+        @Test
+        public void backslashParentDirEntry_ShouldNotWriteOutsideDestination() throws IOException {
+            // parent-dir.rar contains a single entry named "..\..\tmp\existing-file"
+            final File rarFileOnTemp = TestCommons.writeResourceToFolder(tempFolder, "parent-dir.rar");
+            final File destination = new File(tempFolder, "backslash-traversal" + File.separator + "destination");
+            assertThat(destination.mkdirs()).isTrue();
+            final File escapedFile = new File(new File(tempFolder, "tmp"), "existing-file");
+            FileUtils.writeStringToFile(escapedFile, "Existing File\n", Charset.defaultCharset());
+
+            Throwable thrown = catchThrowable(() -> Junrar.extract(rarFileOnTemp, destination));
+
+            assertThat(thrown)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("Rar contains file with invalid path")
+                    .hasMessageContaining(escapedFile.getCanonicalPath());
+            assertThat(FileUtils.readFileToString(escapedFile, Charset.defaultCharset())).isEqualTo("Existing File\n");
+        }
     }
 
     /**
